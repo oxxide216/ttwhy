@@ -1,0 +1,28 @@
+cflags = -Wall -Wextra -Ilibs/viking/include -Ilibs/viking/libs -Ilibs/viking/libs/winx/include -ggdb
+ldflags = -lX11 -lXext -lXrandr -lXfixes -lGLX -lvulkan
+build_dir = build
+
+[ttw]
+src = src/gui/**.c
+deps = $build_dir/viking $build_dir/winx
+cflags = $cflags
+ldflags = $ldflags
+incpath = $build_dir
+
+[term]
+src = src/term/**.c
+cflags = $cflags
+ldflags = $ldflags
+incpath = $build_dir
+
+[$build_dir/viking]
+type = custom
+name_type = static_lib
+cmd = make -C libs/viking -B CFLAGS=-DNDEBUG && cp libs/viking/libviking.* $build_dir
+src = libs/viking/src/**.c
+
+[$build_dir/winx]
+type = custom
+name_type = static_lib
+cmd = make CFLAGS=-DWINX_VULKAN -C libs/viking/libs/winx -B && cp libs/viking/libs/winx/libwinx.* $build_dir
+src = libs/viking/libs/winx/src/**.c
