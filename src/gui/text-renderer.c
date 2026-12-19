@@ -3,7 +3,7 @@
 #include "text-renderer.h"
 
 #define ATLAS_PADDING 5
-#define ATLAS_WIDTH   32768
+#define ATLAS_WIDTH   16384
 #define ATLAS_HEIGHT  FONT_RENDER_SCALE
 
 #define ONEDGE_VALUE     180
