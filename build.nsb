@@ -1,10 +1,13 @@
 cflags = -Wall -Wextra -Ilibs/viking/include -Ilibs/viking/libs -Ilibs/viking/libs/winx/include -ggdb
-ldflags = -lX11 -lXext -lXrandr -lXfixes -lGLX -lvulkan
+ldflags = -lX11 -lXext -lXrandr -lXfixes -lGLX -lvulkan -lm
 build_dir = build
+shader_spvs = $build_dir/shaders/text.vert.spv $build_dir/shaders/text.frag.spv
+fonts = fonts/JetBrainsMono-Medium.ttf
 
 [ttw]
 src = src/gui/**.c
 deps = $build_dir/viking $build_dir/winx
+ghost_deps = $build_dir/assets.c
 cflags = $cflags
 ldflags = $ldflags
 incpath = $build_dir
@@ -14,6 +17,21 @@ src = src/term/**.c
 cflags = $cflags
 ldflags = $ldflags
 incpath = $build_dir
+
+[$build_dir/assets.c]
+type = bundle
+src = $fonts
+deps = $shader_spvs
+
+[$build_dir/shaders/text.vert.spv]
+type = custom
+cmd = glslc -o $build_dir/shaders/text.vert.spv shaders/text.vert
+src = shaders/text.vert
+
+[$build_dir/shaders/text.frag.spv]
+type = custom
+cmd = glslc -o $build_dir/shaders/text.frag.spv shaders/text.frag
+src = shaders/text.frag
 
 [$build_dir/viking]
 type = custom
