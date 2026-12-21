@@ -22,6 +22,15 @@ typedef struct {
   bool          is_alt_pressed;
 } TTWhy;
 
+static void ttw_shift_buffer(TTWhy *ttw) {
+  for (u32 i = 1; i < ttw->height; ++i)
+    memcpy(ttw->buffer + (i - 1) * ttw->width,
+           ttw->buffer + i * ttw->width,
+           ttw->width * sizeof(*ttw->buffer));
+  for (u32 i = 0; i < ttw->width; ++i)
+    ttw->buffer[(ttw->height - 1) * ttw->width + i] = U' ';
+}
+
 static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   u32 space = U' ';
   f32 space_width = tr_measure_text(&ttw->tr, &space, 1);
@@ -29,6 +38,9 @@ static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   u32 new_width = window->width / space_width;
   u32 new_height = window->height / ttw->font_scale;
   u32 *new_buffer = malloc(new_width * new_height * sizeof(*ttw->buffer));
+
+  for (u32 i = new_height; i < ttw->height; ++i)
+    ttw_shift_buffer(ttw);
 
   u32 min_width = new_width < ttw->width ? new_width : ttw->width;
   u32 min_height = new_height < ttw->height ? new_height : ttw->height;
@@ -46,15 +58,6 @@ static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   ttw->buffer = new_buffer;
   ttw->width = new_width;
   ttw->height = new_height;
-}
-
-static void ttw_shift_buffer(TTWhy *ttw) {
-  for (u32 i = 1; i < ttw->height; ++i)
-    memcpy(ttw->buffer + (i - 1) * ttw->width,
-           ttw->buffer + i * ttw->width,
-           ttw->width * sizeof(*ttw->buffer));
-  for (u32 i = 0; i < ttw->width; ++i)
-    ttw->buffer[(ttw->height - 1) * ttw->width + i] = U' ';
 }
 
 int main(void) {
