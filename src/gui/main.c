@@ -22,7 +22,7 @@ typedef struct {
   bool          is_alt_pressed;
 } TTWhy;
 
-void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
+static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   u32 space = U' ';
   f32 space_width = tr_measure_text(&ttw->tr, &space, 1);
 
@@ -46,6 +46,15 @@ void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   ttw->buffer = new_buffer;
   ttw->width = new_width;
   ttw->height = new_height;
+}
+
+static void ttw_shift_buffer(TTWhy *ttw) {
+  for (u32 i = 1; i < ttw->height; ++i)
+    memcpy(ttw->buffer + (i - 1) * ttw->width,
+           ttw->buffer + i * ttw->width,
+           ttw->width * sizeof(*ttw->buffer));
+  for (u32 i = 0; i < ttw->width; ++i)
+    ttw->buffer[(ttw->height - 1) * ttw->width + i] = U' ';
 }
 
 int main(void) {
@@ -93,8 +102,13 @@ int main(void) {
       } break;
 
       case WinxEventKindChar: {
-        if (!ttw.is_ctrl_pressed && !ttw.is_alt_pressed)
+        if (!ttw.is_ctrl_pressed && !ttw.is_alt_pressed) {
+          if (ttw.cursor >= ttw.width * ttw.height) {
+            ttw_shift_buffer(&ttw);
+            ttw.cursor = (ttw.height - 1) * ttw.width;
+          }
           ttw.buffer[ttw.cursor++] = event.as._char._char;
+        }
       } break;
 
       case WinxEventKindKeyPress:
@@ -116,7 +130,12 @@ int main(void) {
             ttw_resize_buffer(&ttw, window);
           }
         } else if (event.as.key.key_code == WinxKeyCodeEnter) {
-          ttw.cursor = (ttw.cursor + ttw.width - 1) / ttw.width * ttw.width;
+          if (ttw.cursor >= ttw.width * ttw.height) {
+            ttw_shift_buffer(&ttw);
+            ttw.cursor = ttw.cursor / ttw.width * ttw.width;
+          } else {
+            ttw.cursor = (ttw.cursor / ttw.width + 1) * ttw.width;
+          }
         }
       } break;
 
