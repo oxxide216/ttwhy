@@ -29,6 +29,7 @@ Atlas atlas_make(VikInstance *instance, Str font) {
   stbtt_InitFont(&atlas.font, (u8 *) font.ptr, offset);
 
   atlas.data = malloc(ATLAS_WIDTH * ATLAS_HEIGHT * sizeof(*atlas.data));
+  memset(atlas.data, 0, ATLAS_WIDTH * ATLAS_HEIGHT * sizeof(*atlas.data));
   atlas.image = vik_make_image_ex(instance, atlas.data,
                                   ATLAS_WIDTH, ATLAS_HEIGHT,
                                   VikImageFormatR8,
