@@ -22,8 +22,8 @@ typedef struct {
 
 int main(void) {
   Winx *winx = winx_init();
-  WinxWindow *window = winx_init_window(winx, STR_LIT("Viking"),
-                                        1600, 900,
+  WinxWindow *window = winx_init_window(winx, STR_LIT("TTWhy"),
+                                        800, 600,
                                         WinxGraphicsModeVulkan,
                                         NULL);
   window->target_fps = winx_get_refresh_rate(window);
