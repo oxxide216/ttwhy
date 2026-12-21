@@ -10,15 +10,43 @@
 #define ASTR(name) ((Str) { (char *) name, name##_len })
 
 typedef struct {
-  u32          font_scale;
-  Atlas        atlas;
-  TextRenderer tr;
-  u32          buffer[1024];
-  u32          cursor;
-  bool         is_shift_pressed;
-  bool         is_ctrl_pressed;
-  bool         is_alt_pressed;
+  u32           font_scale;
+  Atlas         atlas;
+  TextRenderer  tr;
+  u32          *buffer;
+  u32           width;
+  u32           height;
+  u32           cursor;
+  bool          is_shift_pressed;
+  bool          is_ctrl_pressed;
+  bool          is_alt_pressed;
 } TTWhy;
+
+void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
+  u32 space = U' ';
+  f32 space_width = tr_measure_text(&ttw->tr, &space, 1);
+
+  u32 new_width = window->width / space_width;
+  u32 new_height = window->height / ttw->font_scale;
+  u32 *new_buffer = malloc(new_width * new_height * sizeof(*ttw->buffer));
+
+  u32 min_width = new_width < ttw->width ? new_width : ttw->width;
+  u32 min_height = new_height < ttw->height ? new_height : ttw->height;
+  for (u32 i = 0; i < min_height; ++i) {
+    for (u32 j = 0; j < min_width; ++j)
+      new_buffer[i * new_width + j] = ttw->buffer[i * ttw->width + j];
+    for (u32 j = min_width; j < new_width; ++j)
+      new_buffer[i * new_width + j] = U' ';
+  }
+  for (u32 i = min_height; i < new_height; ++i)
+    for (u32 j = 0; j < new_width; ++j)
+      new_buffer[i * new_width + j] = U' ';
+
+  free(ttw->buffer);
+  ttw->buffer = new_buffer;
+  ttw->width = new_width;
+  ttw->height = new_height;
+}
 
 int main(void) {
   Winx *winx = winx_init();
@@ -39,6 +67,15 @@ int main(void) {
                    ASTR(build_shaders_text_vert_spv),
                    ASTR(build_shaders_text_frag_spv));
   tr_resize(&ttw.tr, window->width, window->height);
+  ttw.tr.scale = ttw.font_scale;
+
+  u32 space = U' ';
+  f32 space_width = tr_measure_text(&ttw.tr, &space, 1);
+  ttw.width = window->width / space_width;
+  ttw.height = window->height / ttw.font_scale;
+  ttw.buffer = malloc(ttw.width * ttw.height * sizeof(*ttw.buffer));
+  for (u32 i = 0; i < ttw.width * ttw.height; ++i)
+    ttw.buffer[i] = U' ';
 
   bool is_running = true;
 
@@ -52,6 +89,7 @@ int main(void) {
       switch (event.kind) {
       case WinxEventKindResize: {
         tr_resize(&ttw.tr, event.as.resize.width, event.as.resize.height);
+        ttw_resize_buffer(&ttw, window);
       } break;
 
       case WinxEventKindChar: {
@@ -68,11 +106,17 @@ int main(void) {
         } else if (event.as.key.key_code == WinxKeyCodeLeftAlt) {
           ttw.is_alt_pressed = true;
         } else if (event.as.key.key_code == WinxKeyCodeEqual) {
-          if (ttw.is_ctrl_pressed && ttw.font_scale < MAX_FONT_SCALE)
+          if (ttw.is_ctrl_pressed && ttw.font_scale < MAX_FONT_SCALE) {
             ++ttw.font_scale;
+            ttw_resize_buffer(&ttw, window);
+          }
         } else if (event.as.key.key_code == WinxKeyCodeMinus) {
-          if (ttw.is_ctrl_pressed && ttw.font_scale > MIN_FONT_SCALE)
+          if (ttw.is_ctrl_pressed && ttw.font_scale > MIN_FONT_SCALE) {
             --ttw.font_scale;
+            ttw_resize_buffer(&ttw, window);
+          }
+        } else if (event.as.key.key_code == WinxKeyCodeEnter) {
+          ttw.cursor = (ttw.cursor + ttw.width - 1) / ttw.width * ttw.width;
         }
       } break;
 
@@ -97,7 +141,9 @@ int main(void) {
     tr_begin_frame(&ttw.tr, ttw.font_scale);
 
     tr_set_fg_color(&ttw.tr, 1.0, 1.0, 1.0);
-    tr_draw_text(&ttw.tr, ttw.buffer, ttw.cursor, 0.0, 0.0);
+    for (u32 i = 0; i < ttw.height; ++i)
+      tr_draw_text(&ttw.tr, ttw.buffer + i * ttw.width,
+                   ttw.width, 0.0, i * ttw.font_scale);
 
     atlas_ensure_is_actual(&ttw.atlas);
     tr_end_frame(&ttw.tr);
