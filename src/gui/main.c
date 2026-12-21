@@ -130,7 +130,7 @@ int main(void) {
             ttw_resize_buffer(&ttw, window);
           }
         } else if (event.as.key.key_code == WinxKeyCodeEnter) {
-          if (ttw.cursor >= ttw.width * ttw.height) {
+          if (ttw.cursor >= ttw.width * (ttw.height - 1)) {
             ttw_shift_buffer(&ttw);
             ttw.cursor = ttw.cursor / ttw.width * ttw.width;
           } else {
