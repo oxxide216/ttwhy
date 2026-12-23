@@ -235,18 +235,6 @@ static void get_char_mapping(Atlas *atlas, u32 _char,
     *out_br_v = o_br_v;
 }
 
-void tr_set_bg_color(TextRenderer *tr, f32 r, f32 g, f32 b) {
-  tr->bg_r = r;
-  tr->bg_g = g;
-  tr->bg_b = b;
-}
-
-void tr_set_fg_color(TextRenderer *tr, f32 r, f32 g, f32 b) {
-  tr->fg_r = r;
-  tr->fg_g = g;
-  tr->fg_b = b;
-}
-
 f32 tr_measure_text(TextRenderer *tr, u32 *text, u32 text_len) {
   f32 width = 0.0;
 
@@ -257,14 +245,15 @@ f32 tr_measure_text(TextRenderer *tr, u32 *text, u32 text_len) {
   return width;
 }
 
-void tr_draw_text(TextRenderer *tr, u32 *text, u32 text_len, f32 x, f32 y) {
+void tr_draw_text(TextRenderer *tr, u32 *text, Cell *cells,
+                  u32 text_len, f32 x, f32 y) {
   for (u32 i = 0; i < text_len; ++i) {
     TextSSBOEntry text_entry = {
       x, y,       // Modified by get_char_data
       10.0, 10.0, // Overwritten by get_char_data
       0.0, 0.0,   // Overwritten by get_char_data
       1.0, 1.0,   // Overwritten by get_char_data
-      tr->fg_r, tr->fg_g, tr->fg_b,
+      cells[i].fg.r, cells[i].fg.g, cells[i].fg.b,
       {},
     };
     get_char_data(tr->atlas, text[i], tr->scale,

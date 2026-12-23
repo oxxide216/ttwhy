@@ -4,6 +4,7 @@
 #include "winx/winx.h"
 #include "viking/viking.h"
 #include "stb_truetype.h"
+#include "common.h"
 #include "config.h"
 
 typedef struct {
@@ -65,8 +66,6 @@ typedef struct {
   VikBuffer      *text_ssbo;
   VikPipeline    *text_pipeline;
   VikMesh        *mesh;
-  f32             bg_r, bg_g, bg_b;
-  f32             fg_r, fg_g, fg_b;
   u32             scale;
   bool            is_glyphs_cache_dirty;
   bool            is_ubo_data_dirty;
@@ -84,10 +83,9 @@ TextRenderer tr_make(WinxWindow *window,
                      Str text_frag_bc);
 void         tr_resize(TextRenderer *tr, f32 width, f32 height);
 void         tr_begin_frame(TextRenderer *tr, u32 scale);
-void         tr_set_bg_color(TextRenderer *tr, f32 r, f32 g, f32 b);
-void         tr_set_fg_color(TextRenderer *tr, f32 r, f32 g, f32 b);
 f32          tr_measure_text(TextRenderer *tr, u32 *text, u32 text_len);
-void         tr_draw_text(TextRenderer *tr, u32 *text, u32 text_len, f32 x, f32 y);
+void         tr_draw_text(TextRenderer *tr, u32 *text, Cell *cells,
+                          u32 text_len, f32 x, f32 y);
 void         tr_end_frame(TextRenderer *tr);
 void         tr_delete(TextRenderer *tr);
 

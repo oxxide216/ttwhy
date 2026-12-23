@@ -1,6 +1,7 @@
 #include "shl/shl-defs.h"
 #include "winx/event.h"
 #include "viking/viking.h"
+#include "common.h"
 #include "text-renderer.h"
 #include "config.h"
 #include "../../build/assets.c"
@@ -14,21 +15,34 @@ typedef struct {
   Atlas         atlas;
   TextRenderer  tr;
   u32          *buffer;
+  Cell         *cells;
   u32           width;
   u32           height;
   u32           cursor;
+  u32           filled_rows;
   bool          is_shift_pressed;
   bool          is_ctrl_pressed;
   bool          is_alt_pressed;
 } TTWhy;
 
+static Cell default_cell = {
+  { 0.0, 0.0, 0.0, 1.0 },
+  { 1.0, 1.0, 1.0, 1.0 },
+};
+
 static void ttw_shift_buffer(TTWhy *ttw) {
-  for (u32 i = 1; i < ttw->height; ++i)
+  for (u32 i = 1; i < ttw->height; ++i) {
     memcpy(ttw->buffer + (i - 1) * ttw->width,
            ttw->buffer + i * ttw->width,
            ttw->width * sizeof(*ttw->buffer));
-  for (u32 i = 0; i < ttw->width; ++i)
+    memcpy(ttw->cells + (i - 1) * ttw->width,
+           ttw->cells + i * ttw->width,
+           ttw->width * sizeof(*ttw->cells));
+  }
+  for (u32 i = 0; i < ttw->width; ++i) {
     ttw->buffer[(ttw->height - 1) * ttw->width + i] = U' ';
+    ttw->cells[(ttw->height - 1) * ttw->width + i] = default_cell;
+  }
 }
 
 static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
@@ -38,26 +52,41 @@ static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   u32 new_width = window->width / space_width;
   u32 new_height = window->height / ttw->font_scale;
   u32 *new_buffer = malloc(new_width * new_height * sizeof(*ttw->buffer));
+  Cell *new_cells = malloc(new_width * new_height * sizeof(*ttw->cells));
 
-  for (u32 i = new_height; i < ttw->height; ++i)
+  for (u32 i = new_height; i < ttw->filled_rows; ++i)
     ttw_shift_buffer(ttw);
 
   u32 min_width = new_width < ttw->width ? new_width : ttw->width;
   u32 min_height = new_height < ttw->height ? new_height : ttw->height;
   for (u32 i = 0; i < min_height; ++i) {
-    for (u32 j = 0; j < min_width; ++j)
+    for (u32 j = 0; j < min_width; ++j) {
       new_buffer[i * new_width + j] = ttw->buffer[i * ttw->width + j];
-    for (u32 j = min_width; j < new_width; ++j)
+      new_cells[i * new_width + j] = ttw->cells[i * ttw->width + j];
+    }
+    for (u32 j = min_width; j < new_width; ++j) {
       new_buffer[i * new_width + j] = U' ';
+      new_cells[i * new_width + j] = default_cell;
+    }
   }
-  for (u32 i = min_height; i < new_height; ++i)
-    for (u32 j = 0; j < new_width; ++j)
+  for (u32 i = min_height; i < new_height; ++i) {
+    for (u32 j = 0; j < new_width; ++j) {
       new_buffer[i * new_width + j] = U' ';
+      new_cells[i * new_width + j] = default_cell;
+    }
+  }
 
   free(ttw->buffer);
+  free(ttw->cells);
   ttw->buffer = new_buffer;
+  ttw->cells = new_cells;
+  ttw->cursor =
+    ttw->cursor / ttw->width * new_width +
+    ttw->cursor % ttw->width;
   ttw->width = new_width;
   ttw->height = new_height;
+  if (ttw->filled_rows > new_height)
+    ttw->filled_rows = new_height;
 }
 
 int main(void) {
@@ -86,8 +115,11 @@ int main(void) {
   ttw.width = window->width / space_width;
   ttw.height = window->height / ttw.font_scale;
   ttw.buffer = malloc(ttw.width * ttw.height * sizeof(*ttw.buffer));
-  for (u32 i = 0; i < ttw.width * ttw.height; ++i)
+  ttw.cells = malloc(ttw.width * ttw.height * sizeof(*ttw.cells));
+  for (u32 i = 0; i < ttw.width * ttw.height; ++i) {
     ttw.buffer[i] = U' ';
+    ttw.cells[i] = default_cell;
+  }
 
   bool is_running = true;
 
@@ -109,6 +141,8 @@ int main(void) {
           if (ttw.cursor >= ttw.width * ttw.height) {
             ttw_shift_buffer(&ttw);
             ttw.cursor = (ttw.height - 1) * ttw.width;
+          } else if ((ttw.cursor + 1) % ttw.width == 0) {
+            ++ttw.filled_rows;
           }
           ttw.buffer[ttw.cursor++] = event.as._char._char;
         }
@@ -138,6 +172,7 @@ int main(void) {
             ttw.cursor = ttw.cursor / ttw.width * ttw.width;
           } else {
             ttw.cursor = (ttw.cursor / ttw.width + 1) * ttw.width;
+            ++ttw.filled_rows;
           }
         }
       } break;
@@ -162,10 +197,10 @@ int main(void) {
     }
     tr_begin_frame(&ttw.tr, ttw.font_scale);
 
-    tr_set_fg_color(&ttw.tr, 1.0, 1.0, 1.0);
     for (u32 i = 0; i < ttw.height; ++i)
       tr_draw_text(&ttw.tr, ttw.buffer + i * ttw.width,
-                   ttw.width, 0.0, i * ttw.font_scale);
+                   ttw.cells + i * ttw.width, ttw.width,
+                   0.0, i * ttw.font_scale);
 
     atlas_ensure_is_actual(&ttw.atlas);
     tr_end_frame(&ttw.tr);
