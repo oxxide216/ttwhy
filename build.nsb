@@ -5,15 +5,9 @@ shader_spvs = $build_dir/shaders/text.vert.spv $build_dir/shaders/text.frag.spv
 fonts = fonts/JetBrainsMono-Medium.ttf
 
 [ttw]
-src = src/gui/**.c
+src = src/**.c
 deps = $build_dir/viking $build_dir/winx
 ghost_deps = $build_dir/assets.c
-cflags = $cflags
-ldflags = $ldflags
-incpath = $build_dir
-
-[term]
-src = src/term/**.c
 cflags = $cflags
 ldflags = $ldflags
 incpath = $build_dir

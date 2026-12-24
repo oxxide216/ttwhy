@@ -1,28 +1,34 @@
-#include "shl/shl-defs.h"
 #include "winx/event.h"
 #include "viking/viking.h"
 #include "common.h"
+#include "platform.h"
 #include "text-renderer.h"
 #include "config.h"
-#include "../../build/assets.c"
+#include "../build/assets.c"
+#include "shl/shl-defs.h"
+#define SHL_STR_IMPLEMENTATION
+#include "shl/shl-str.h"
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 
 #define ASTR(name) ((Str) { (char *) name, name##_len })
 
 typedef struct {
-  u32           font_scale;
-  Atlas         atlas;
-  TextRenderer  tr;
-  u32          *buffer;
-  Cell         *cells;
-  u32           width;
-  u32           height;
-  u32           cursor;
-  u32           filled_rows;
-  bool          is_shift_pressed;
-  bool          is_ctrl_pressed;
-  bool          is_alt_pressed;
+  Shell          shell;
+  ShellConfig    shell_config;
+  StringBuilder  input_sb;
+  u32            font_scale;
+  Atlas          atlas;
+  TextRenderer   tr;
+  u32           *buffer;
+  Cell          *cells;
+  u32            width;
+  u32            height;
+  u32            cursor;
+  u32            filled_rows;
+  bool           is_shift_pressed;
+  bool           is_ctrl_pressed;
+  bool           is_alt_pressed;
 } TTWhy;
 
 static Cell default_cell = {
@@ -121,9 +127,42 @@ int main(void) {
     ttw.cells[i] = default_cell;
   }
 
+  ttw.shell = shell_make(ttw.width, ttw.height);
+
   bool is_running = true;
 
   while (is_running) {
+    ttw.shell_config = shell_get_config(&ttw.shell);
+
+    ShellEvent shell_event;
+    while ((shell_event = shell_get_event(&ttw.shell)).kind != ShellEventKindNone) {
+      switch (shell_event.kind) {
+      case ShellEventKindNone: break;
+
+      case ShellEventKindText: {
+        for (u32 i = 0; i < shell_event.as.text.len; ++i) {
+          if (shell_event.as.text.ptr[i] == '\n') {
+            if (ttw.cursor >= ttw.width * (ttw.height - 1)) {
+              ttw_shift_buffer(&ttw);
+              ttw.cursor = ttw.cursor / ttw.width * ttw.width;
+            } else {
+              ttw.cursor = (ttw.cursor / ttw.width + 1) * ttw.width;
+              ++ttw.filled_rows;
+            }
+          } else {
+            if (ttw.cursor >= ttw.width * ttw.height) {
+              ttw_shift_buffer(&ttw);
+              ttw.cursor = (ttw.height - 1) * ttw.width;
+            } else if ((ttw.cursor + 1) % ttw.width == 0) {
+              ++ttw.filled_rows;
+            }
+            ttw.buffer[ttw.cursor++] = shell_event.as.text.ptr[i];
+          }
+        }
+      } break;
+      }
+    }
+
     WinxEvent event;
     while ((event = winx_get_event(window, false)).kind != WinxEventKindNone) {
       is_running = event.kind != WinxEventKindQuit;
@@ -134,17 +173,33 @@ int main(void) {
       case WinxEventKindResize: {
         tr_resize(&ttw.tr, event.as.resize.width, event.as.resize.height);
         ttw_resize_buffer(&ttw, window);
+        shell_resize(&ttw.shell, ttw.width, ttw.height);
       } break;
 
       case WinxEventKindChar: {
         if (!ttw.is_ctrl_pressed && !ttw.is_alt_pressed) {
-          if (ttw.cursor >= ttw.width * ttw.height) {
-            ttw_shift_buffer(&ttw);
-            ttw.cursor = (ttw.height - 1) * ttw.width;
-          } else if ((ttw.cursor + 1) % ttw.width == 0) {
-            ++ttw.filled_rows;
+          if (ttw.shell_config.echo) {
+            if (ttw.cursor >= ttw.width * ttw.height) {
+              ttw_shift_buffer(&ttw);
+              ttw.cursor = (ttw.height - 1) * ttw.width;
+            } else if ((ttw.cursor + 1) % ttw.width == 0) {
+              ++ttw.filled_rows;
+            }
+            ttw.buffer[ttw.cursor++] = event.as._char._char;
           }
-          ttw.buffer[ttw.cursor++] = event.as._char._char;
+
+          if (ttw.shell_config.canonical_mode) {
+            for (u32 i = 0; i < sizeof(u32); ++i)
+              if (((char *) &event.as._char._char)[i])
+                sb_push_char(&ttw.input_sb,
+                             ((char *) &event.as._char._char)[i]);
+          } else {
+            for (u32 i = 0; i < sizeof(u32); ++i)
+              if (((char *) &event.as._char._char)[i])
+                shell_write(&ttw.shell,
+                            &((char *) &event.as._char._char)[i],
+                            1);
+          }
         }
       } break;
 
@@ -160,19 +215,32 @@ int main(void) {
           if (ttw.is_ctrl_pressed && ttw.font_scale < MAX_FONT_SCALE) {
             ++ttw.font_scale;
             ttw_resize_buffer(&ttw, window);
+            shell_resize(&ttw.shell, ttw.width, ttw.height);
           }
         } else if (event.as.key.key_code == WinxKeyCodeMinus) {
           if (ttw.is_ctrl_pressed && ttw.font_scale > MIN_FONT_SCALE) {
             --ttw.font_scale;
             ttw_resize_buffer(&ttw, window);
+            shell_resize(&ttw.shell, ttw.width, ttw.height);
           }
         } else if (event.as.key.key_code == WinxKeyCodeEnter) {
-          if (ttw.cursor >= ttw.width * (ttw.height - 1)) {
-            ttw_shift_buffer(&ttw);
-            ttw.cursor = ttw.cursor / ttw.width * ttw.width;
+          if (ttw.shell_config.echo) {
+            if (ttw.cursor >= ttw.width * (ttw.height - 1)) {
+              ttw_shift_buffer(&ttw);
+              ttw.cursor = ttw.cursor / ttw.width * ttw.width;
+            } else {
+              ttw.cursor = (ttw.cursor / ttw.width + 1) * ttw.width;
+              ++ttw.filled_rows;
+            }
+          }
+
+          if (ttw.shell_config.canonical_mode) {
+            sb_push_char(&ttw.input_sb, '\n');
+            shell_write(&ttw.shell, ttw.input_sb.buffer, ttw.input_sb.len);
+            ttw.input_sb.len = 0;
           } else {
-            ttw.cursor = (ttw.cursor / ttw.width + 1) * ttw.width;
-            ++ttw.filled_rows;
+            char new_line = '\n';
+            shell_write(&ttw.shell, &new_line, 1);
           }
         }
       } break;
@@ -208,6 +276,10 @@ int main(void) {
 
     winx_draw(window);
   }
+
+  free(ttw.input_sb.buffer);
+
+  shell_delete(&ttw.shell);
 
   tr_delete(&ttw.tr);
   atlas_delete(&ttw.atlas);
