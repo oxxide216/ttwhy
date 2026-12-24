@@ -48,14 +48,20 @@ typedef struct {
   f32 tl_u, tl_v;
   f32 br_u, br_v;
   f32 r, g, b;
-  u8  p[4];
+  u32 font;
 } TextSSBOEntry;
 
 typedef Da(TextSSBOEntry) TextSSBO;
 
 typedef struct {
-  Atlas          *atlas;
-  u64             last_atlas_image_generation;
+  Atlas          *atlas_r;
+  Atlas          *atlas_b;
+  Atlas          *atlas_i;
+  Atlas          *atlas_bi;
+  u64             last_atlas_r_image_generation;
+  u64             last_atlas_b_image_generation;
+  u64             last_atlas_i_image_generation;
+  u64             last_atlas_bi_image_generation;
   TextUBO         ubo_data;
   TextSSBO        text_ssbo_data;
   u32             max_text_ssbo_data_len;
@@ -78,12 +84,15 @@ void  atlas_delete(Atlas *atlas);
 TextRenderer tr_make(WinxWindow *window,
                      VikInstance *instance,
                      VikExecutor *executor,
-                     Atlas *atlas,
+                     Atlas *atlas_r,
+                     Atlas *atlas_b,
+                     Atlas *atlas_i,
+                     Atlas *atlas_bi,
                      Str text_vert_bc,
                      Str text_frag_bc);
 void         tr_resize(TextRenderer *tr, f32 width, f32 height);
 void         tr_begin_frame(TextRenderer *tr, u32 scale);
-f32          tr_measure_text(TextRenderer *tr, u32 *text, u32 text_len);
+f32          tr_measure_text(TextRenderer *tr, u32 *text, Cell *cells, u32 text_len);
 void         tr_draw_text(TextRenderer *tr, u32 *text, Cell *cells,
                           u32 text_len, f32 x, f32 y);
 void         tr_end_frame(TextRenderer *tr);

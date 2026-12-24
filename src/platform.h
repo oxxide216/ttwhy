@@ -12,7 +12,7 @@ typedef struct {
 typedef struct {
   i32  child_fd;
   i32  master_fd;
-  char buffer[1024];
+  char buffer[4096];
   u32  buffer_cursor;
   u32  buffer_len;
 } Shell;

@@ -6,6 +6,7 @@ struct TextSSBOEntry {
   vec2 top_left_uv;
   vec2 bottom_right_uv;
   vec3 color;
+  uint font;
 };
 
 layout(binding = 0) uniform UBO {
@@ -20,6 +21,7 @@ layout(location = 0) in uint i_dummy;
 
 layout(location = 0) out vec2 o_uv;
 layout(location = 1) out vec3 o_color;
+layout(location = 2) flat out uint o_font;
 
 void main() {
   TextSSBOEntry entry = u_ssbo.glyphs[gl_InstanceIndex];
@@ -31,4 +33,5 @@ void main() {
   uv.y = uv.y > 0.5 ? entry.bottom_right_uv.y : entry.top_left_uv.y;
   o_uv = uv;
   o_color = entry.color;
+  o_font = entry.font;
 }

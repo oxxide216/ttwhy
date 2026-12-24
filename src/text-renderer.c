@@ -64,11 +64,17 @@ void atlas_delete(Atlas *atlas) {
 TextRenderer tr_make(WinxWindow *window,
                      VikInstance *instance,
                      VikExecutor *executor,
-                     Atlas *atlas,
+                     Atlas *atlas_r,
+                     Atlas *atlas_b,
+                     Atlas *atlas_i,
+                     Atlas *atlas_bi,
                      Str text_vert_bc,
                      Str text_frag_bc) {
   TextRenderer tr = {0};
-  tr.atlas = atlas;
+  tr.atlas_r = atlas_r;
+  tr.atlas_b = atlas_b;
+  tr.atlas_i = atlas_i;
+  tr.atlas_bi = atlas_bi;
   tr.window = window;
   tr.instance = instance;
   tr.executor = executor;
@@ -79,11 +85,17 @@ TextRenderer tr_make(WinxWindow *window,
 
   VikShader *text_shader = vik_make_shader_vf(instance, text_vert_bc, text_frag_bc);
   tr.text_ssbo = vik_make_buffer(instance, 1, VikBufferKindSSBO, VikBufferAccessCPU);
-  VikBuffer *text_buffers[] = { tr.ubo, tr.text_ssbo, };
+  VikBuffer *buffers[] = { tr.ubo, tr.text_ssbo, };
+  VikImage *images[] = {
+    atlas_r->image,
+    atlas_b->image,
+    atlas_i->image,
+    atlas_bi->image,
+  };
   tr.text_pipeline = vik_make_pipeline(instance, text_shader,
                                        attrs, ARRAY_LEN(attrs),
-                                       text_buffers, ARRAY_LEN(text_buffers),
-                                       &atlas->image, 1);
+                                       buffers, ARRAY_LEN(buffers),
+                                       images, ARRAY_LEN(images));
   vik_delete_shader(text_shader);
 
   tr.mesh = vik_make_mesh(instance,
@@ -235,12 +247,32 @@ static void get_char_mapping(Atlas *atlas, u32 _char,
     *out_br_v = o_br_v;
 }
 
-f32 tr_measure_text(TextRenderer *tr, u32 *text, u32 text_len) {
+f32 tr_measure_text(TextRenderer *tr, u32 *text, Cell *cells, u32 text_len) {
   f32 width = 0.0;
 
-  for (u32 i = 0; i < text_len; ++i)
-    get_char_data(tr->atlas, text[i], tr->scale,
-                  NULL, &width, NULL, NULL, NULL);
+  for (u32 i = 0; i < text_len; ++i) {
+    switch (cells[i].font) {
+    case CellFontRegular: {
+      get_char_data(tr->atlas_r, text[i], tr->scale,
+                    NULL, &width, NULL, NULL, NULL);
+    } break;
+
+    case CellFontBold: {
+      get_char_data(tr->atlas_b, text[i], tr->scale,
+                    NULL, &width, NULL, NULL, NULL);
+    } break;
+
+    case CellFontItalic: {
+      get_char_data(tr->atlas_i, text[i], tr->scale,
+                    NULL, &width, NULL, NULL, NULL);
+    } break;
+
+    case CellFontBoldItalic: {
+      get_char_data(tr->atlas_bi, text[i], tr->scale,
+                    NULL, &width, NULL, NULL, NULL);
+    } break;
+    }
+  }
 
   return width;
 }
@@ -254,14 +286,47 @@ void tr_draw_text(TextRenderer *tr, u32 *text, Cell *cells,
       0.0, 0.0,   // Overwritten by get_char_data
       1.0, 1.0,   // Overwritten by get_char_data
       cells[i].fg.r, cells[i].fg.g, cells[i].fg.b,
-      {},
+      cells[i].font,
     };
-    get_char_data(tr->atlas, text[i], tr->scale,
-                  &text_entry.x, &x, &text_entry.y,
-                  &text_entry.w, &text_entry.h);
-    get_char_mapping(tr->atlas, text[i],
-                     &text_entry.tl_u, &text_entry.tl_v,
-                     &text_entry.br_u, &text_entry.br_v);
+
+    switch (cells[i].font) {
+    case CellFontRegular: {
+      get_char_data(tr->atlas_r, text[i], tr->scale,
+                    &text_entry.x, &x, &text_entry.y,
+                    &text_entry.w, &text_entry.h);
+      get_char_mapping(tr->atlas_r, text[i],
+                       &text_entry.tl_u, &text_entry.tl_v,
+                       &text_entry.br_u, &text_entry.br_v);
+    } break;
+
+    case CellFontBold: {
+      get_char_data(tr->atlas_b, text[i], tr->scale,
+                    &text_entry.x, &x, &text_entry.y,
+                    &text_entry.w, &text_entry.h);
+      get_char_mapping(tr->atlas_b, text[i],
+                       &text_entry.tl_u, &text_entry.tl_v,
+                       &text_entry.br_u, &text_entry.br_v);
+    } break;
+
+    case CellFontItalic: {
+      get_char_data(tr->atlas_i, text[i], tr->scale,
+                    &text_entry.x, &x, &text_entry.y,
+                    &text_entry.w, &text_entry.h);
+      get_char_mapping(tr->atlas_i, text[i],
+                       &text_entry.tl_u, &text_entry.tl_v,
+                       &text_entry.br_u, &text_entry.br_v);
+    } break;
+
+    case CellFontBoldItalic: {
+      get_char_data(tr->atlas_bi, text[i], tr->scale,
+                    &text_entry.x, &x, &text_entry.y,
+                    &text_entry.w, &text_entry.h);
+      get_char_mapping(tr->atlas_bi, text[i],
+                       &text_entry.tl_u, &text_entry.tl_v,
+                       &text_entry.br_u, &text_entry.br_v);
+    } break;
+    }
+
     DA_APPEND(tr->text_ssbo_data, text_entry);
   }
 }
@@ -287,11 +352,20 @@ void tr_end_frame(TextRenderer *tr) {
     vik_set_buffer_data(tr->text_ssbo, tr->text_ssbo_data.items);
 
   if (should_recreate_text_ssbo ||
-      tr->last_atlas_image_generation < tr->atlas->image_generation) {
+      tr->last_atlas_r_image_generation < tr->atlas_r->image_generation ||
+      tr->last_atlas_b_image_generation < tr->atlas_b->image_generation ||
+      tr->last_atlas_i_image_generation < tr->atlas_i->image_generation ||
+      tr->last_atlas_bi_image_generation < tr->atlas_bi->image_generation) {
     VikBuffer *buffers[] = { tr->ubo, tr->text_ssbo, };
-    vik_use_resources(tr->text_pipeline, buffers, ARRAY_LEN(buffers), &tr->atlas->image, 1);
+    VikImage *images[] = {
+      tr->atlas_r->image,
+      tr->atlas_b->image,
+      tr->atlas_i->image,
+      tr->atlas_bi->image,
+    };
+    vik_use_resources(tr->text_pipeline, buffers, ARRAY_LEN(buffers), images, ARRAY_LEN(images));
 
-    tr->last_atlas_image_generation = tr->atlas->image_generation;
+    tr->last_atlas_r_image_generation = tr->atlas_r->image_generation;
   }
 
   vik_cmd_use_pipeline(tr->executor, tr->text_pipeline);

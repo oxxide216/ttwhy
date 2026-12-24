@@ -7,8 +7,16 @@ typedef struct {
   f32 r, g, b, a;
 } Color;
 
+typedef enum {
+  CellFontRegular = 0,
+  CellFontBold,
+  CellFontItalic,
+  CellFontBoldItalic,
+} CellFont;
+
 typedef struct {
-  Color bg, fg;
+  Color    bg, fg;
+  CellFont font;
 } Cell;
 
 #endif // COMMON_H

@@ -2,7 +2,7 @@ cflags = -Wall -Wextra -Ilibs/viking/include -Ilibs/viking/libs -Ilibs/viking/li
 ldflags = -lX11 -lXext -lXrandr -lXfixes -lGLX -lvulkan -lm
 build_dir = build
 shader_spvs = $build_dir/shaders/text.vert.spv $build_dir/shaders/text.frag.spv
-fonts = fonts/JetBrainsMono-Medium.ttf
+fonts = fonts/JetBrainsMono-Medium.ttf fonts/JetBrainsMono-Bold.ttf fonts/JetBrainsMono-Italic.ttf fonts/JetBrainsMono-BoldItalic.ttf
 
 [ttw]
 src = src/**.c

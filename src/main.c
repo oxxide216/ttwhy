@@ -18,7 +18,10 @@ typedef struct {
   ShellConfig    shell_config;
   StringBuilder  input_sb;
   u32            font_scale;
-  Atlas          atlas;
+  Atlas          atlas_r;
+  Atlas          atlas_b;
+  Atlas          atlas_i;
+  Atlas          atlas_bi;
   TextRenderer   tr;
   u32           *buffer;
   Cell          *cells;
@@ -34,6 +37,7 @@ typedef struct {
 static Cell default_cell = {
   { 0.0, 0.0, 0.0, 1.0 },
   { 1.0, 1.0, 1.0, 1.0 },
+  CellFontRegular,
 };
 
 static void ttw_shift_buffer(TTWhy *ttw) {
@@ -53,7 +57,7 @@ static void ttw_shift_buffer(TTWhy *ttw) {
 
 static void ttw_resize_buffer(TTWhy *ttw, WinxWindow *window) {
   u32 space = U' ';
-  f32 space_width = tr_measure_text(&ttw->tr, &space, 1);
+  f32 space_width = tr_measure_text(&ttw->tr, &space, &default_cell, 1);
 
   u32 new_width = window->width / space_width;
   u32 new_height = window->height / ttw->font_scale;
@@ -108,16 +112,20 @@ int main(void) {
 
   TTWhy ttw = {0};
   ttw.font_scale = DEFAULT_FONT_SCALE;
-  ttw.atlas = atlas_make(instance, ASTR(fonts_JetBrainsMono_Medium_ttf));
+  ttw.atlas_r = atlas_make(instance, ASTR(fonts_JetBrainsMono_Medium_ttf));
+  ttw.atlas_b = atlas_make(instance, ASTR(fonts_JetBrainsMono_Bold_ttf));
+  ttw.atlas_i = atlas_make(instance, ASTR(fonts_JetBrainsMono_Italic_ttf));
+  ttw.atlas_bi = atlas_make(instance, ASTR(fonts_JetBrainsMono_BoldItalic_ttf));
   ttw.tr = tr_make(window, instance, executor,
-                   &ttw.atlas,
+                   &ttw.atlas_r, &ttw.atlas_b,
+                   &ttw.atlas_i, &ttw.atlas_bi,
                    ASTR(build_shaders_text_vert_spv),
                    ASTR(build_shaders_text_frag_spv));
   tr_resize(&ttw.tr, window->width, window->height);
   ttw.tr.scale = ttw.font_scale;
 
   u32 space = U' ';
-  f32 space_width = tr_measure_text(&ttw.tr, &space, 1);
+  f32 space_width = tr_measure_text(&ttw.tr, &space, &default_cell, 1);
   ttw.width = window->width / space_width;
   ttw.height = window->height / ttw.font_scale;
   ttw.buffer = malloc(ttw.width * ttw.height * sizeof(*ttw.buffer));
@@ -270,7 +278,10 @@ int main(void) {
                    ttw.cells + i * ttw.width, ttw.width,
                    0.0, i * ttw.font_scale);
 
-    atlas_ensure_is_actual(&ttw.atlas);
+    atlas_ensure_is_actual(&ttw.atlas_r);
+    atlas_ensure_is_actual(&ttw.atlas_b);
+    atlas_ensure_is_actual(&ttw.atlas_i);
+    atlas_ensure_is_actual(&ttw.atlas_bi);
     tr_end_frame(&ttw.tr);
     vik_end_frame(executor);
 
@@ -282,7 +293,10 @@ int main(void) {
   shell_delete(&ttw.shell);
 
   tr_delete(&ttw.tr);
-  atlas_delete(&ttw.atlas);
+  atlas_delete(&ttw.atlas_r);
+  atlas_delete(&ttw.atlas_b);
+  atlas_delete(&ttw.atlas_i);
+  atlas_delete(&ttw.atlas_bi);
 
   vik_delete_executor(executor);
   vik_delete_instance(instance);
