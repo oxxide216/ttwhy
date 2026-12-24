@@ -34,6 +34,12 @@ typedef struct {
   bool           is_alt_pressed;
 } TTWhy;
 
+static Cell default_default_cell = {
+  { 0.0, 0.0, 0.0, 1.0 },
+  { 1.0, 1.0, 1.0, 1.0 },
+  CellFontRegular,
+};
+
 static Cell default_cell = {
   { 0.0, 0.0, 0.0, 1.0 },
   { 1.0, 1.0, 1.0, 1.0 },
@@ -164,9 +170,153 @@ int main(void) {
             } else if ((ttw.cursor + 1) % ttw.width == 0) {
               ++ttw.filled_rows;
             }
-            ttw.buffer[ttw.cursor++] = shell_event.as.text.ptr[i];
+            ttw.buffer[ttw.cursor] = shell_event.as.text.ptr[i];
+            ttw.cells[ttw.cursor] = default_cell;
+            ++ttw.cursor;
           }
         }
+      } break;
+
+      case ShellEventKindEraseDisplayFromCursor: {
+        for (u32 i = ttw.cursor; i < ttw.width * ttw.height; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindEraseDisplayToCursor: {
+        for (u32 i = 0; i < ttw.cursor; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindEraseDisplay: {
+        for (u32 i = 0; i < ttw.width * ttw.height; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindEraseLineFromCursor: {
+        for (u32 i = ttw.cursor; i == ttw.cursor || i % ttw.width != 0; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindEraseLineToCursor: {
+        u32 start = ttw.cursor / ttw.width * ttw.width;
+        for (u32 i = start; i < ttw.cursor; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindEraseLine: {
+        u32 start = ttw.cursor / ttw.width * ttw.width;
+        for (u32 i = start; i == start || i % ttw.width != 0; ++i) {
+          ttw.buffer[i] = U' ';
+          ttw.cells[i] = default_cell;
+        }
+      } break;
+
+      case ShellEventKindReset: {
+        default_cell = default_default_cell;
+      } break;
+
+      case ShellEventKindBold: {
+        switch (ttw.cells[ttw.cursor].font) {
+        case CellFontRegular:
+        case CellFontBold: {
+          default_cell.font = CellFontBold;
+        } break;
+
+        case CellFontItalic:
+        case CellFontBoldItalic: {
+          default_cell.font = CellFontBoldItalic;
+        } break;
+        }
+      } break;
+
+      case ShellEventKindResetBold: {
+        switch (ttw.cells[ttw.cursor].font) {
+        case CellFontRegular:
+        case CellFontBold: {
+          default_cell.font = CellFontRegular;
+          default_cell.font = CellFontRegular;
+        } break;
+
+        case CellFontItalic:
+        case CellFontBoldItalic: {
+          default_cell.font = CellFontItalic;
+        } break;
+        }
+      } break;
+
+      case ShellEventKindItalic: {
+        switch (ttw.cells[ttw.cursor].font) {
+        case CellFontRegular: {
+          default_cell.font = CellFontItalic;
+        } break;
+
+        case CellFontBold: {
+          default_cell.font = CellFontBoldItalic;
+        } break;
+
+        case CellFontItalic: {
+          default_cell.font = CellFontItalic;
+        } break;
+
+        case CellFontBoldItalic: {
+          default_cell.font = CellFontBoldItalic;
+        } break;
+        }
+      } break;
+
+      case ShellEventKindResetItalic: {
+        switch (ttw.cells[ttw.cursor].font) {
+        case CellFontRegular: {
+          default_cell.font = CellFontRegular;
+        } break;
+
+        case CellFontBold: {
+          default_cell.font = CellFontBold;
+        } break;
+
+        case CellFontItalic: {
+          default_cell.font = CellFontRegular;
+        } break;
+
+        case CellFontBoldItalic: {
+          default_cell.font = CellFontBold;
+        } break;
+        }
+      } break;
+
+      case ShellEventKindResetUnderline: break;
+
+      case ShellEventKindInverse:
+      case ShellEventKindResetInverse: {
+        Color bg = default_cell.bg;
+        default_cell.bg = default_cell.fg;
+        default_cell.fg = bg;
+      } break;
+
+      case ShellEventKindBG: {
+        default_cell.bg = shell_event.as.bg;
+      } break;
+
+      case ShellEventKindFG: {
+        default_cell.fg = shell_event.as.fg;
+      } break;
+
+      case ShellEventKindResetBG: {
+        default_cell.bg = default_default_cell.bg;
+      } break;
+
+      case ShellEventKindResetFG: {
+        default_cell.fg = default_default_cell.fg;
       } break;
       }
     }
@@ -193,7 +343,9 @@ int main(void) {
             } else if ((ttw.cursor + 1) % ttw.width == 0) {
               ++ttw.filled_rows;
             }
-            ttw.buffer[ttw.cursor++] = event.as._char._char;
+            ttw.buffer[ttw.cursor] = event.as._char._char;
+            ttw.cells[ttw.cursor] = default_cell;
+            ++ttw.cursor;
           }
 
           if (ttw.shell_config.canonical_mode) {

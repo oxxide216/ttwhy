@@ -3,6 +3,7 @@
 
 #include "shl/shl-defs.h"
 #include "shl/shl-str.h"
+#include "common.h"
 
 typedef struct {
   bool canonical_mode;
@@ -20,12 +21,32 @@ typedef struct {
 typedef enum {
   ShellEventKindNone = 0,
   ShellEventKindText,
+  ShellEventKindEraseDisplayFromCursor,
+  ShellEventKindEraseDisplayToCursor,
+  ShellEventKindEraseDisplay,
+  ShellEventKindEraseLineFromCursor,
+  ShellEventKindEraseLineToCursor,
+  ShellEventKindEraseLine,
+  ShellEventKindReset,
+  ShellEventKindBold,
+  ShellEventKindResetBold,
+  ShellEventKindItalic,
+  ShellEventKindResetItalic,
+  ShellEventKindResetUnderline,
+  ShellEventKindInverse,
+  ShellEventKindResetInverse,
+  ShellEventKindBG,
+  ShellEventKindFG,
+  ShellEventKindResetBG,
+  ShellEventKindResetFG,
 } ShellEventKind;
 
 typedef struct {
   ShellEventKind kind;
   union {
-    Str text;
+    Str   text;
+    Color bg;
+    Color fg;
   } as;
 } ShellEvent;
 
